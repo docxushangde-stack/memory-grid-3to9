@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>幾何記憶矩陣（3～9 節點分級講義與挖空測驗系統）</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #151f32;
+      --panel-light: #24324d;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --core: #f59e0b;
+      --core-glow: rgba(245, 158, 11, 0.38);
+      --lv1: #10b981;
+      --lv2: #38bdf8;
+      --lv3: #f43f5e;
+      --line: #334155;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { font-size: 1.12rem; font-weight: 700; letter-spacing: 0.5px; }
+    .badge {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--primary);
+      border: 1px solid var(--primary);
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .btn-group {
+      display: inline-flex;
+      background: var(--bg);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+    }
+
+    button {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 6px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: all 0.16s;
+    }
+    button:hover { color: var(--text); }
+    button.active { background: var(--primary); color: #0b1120; }
+    button.mode-quiz.active { background: var(--core); color: #0b1120; }
+
+    .action-btn {
+      background: var(--panel-light);
+      color: var(--text);
+      border: 1px solid var(--line);
+    }
+    .action-btn:hover { background: #334155; }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 370px;
+      gap: 16px;
+      padding: 16px 24px;
+      max-width: 1480px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 980px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .canvas-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      min-height: 580px;
+    }
+
+    .canvas-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .shape-title { font-size: 1.05rem; font-weight: 700; color: var(--primary); }
+    .shape-desc { font-size: 0.84rem; color: var(--muted); margin-top: 2px; }
+
+    .filter-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+      padding: 8px 12px;
+      background: rgba(11, 17, 32, 0.55);
+      border-radius: 10px;
+      border: 1px solid var(--line);
+    }
+    .filter-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+
+    .quiz-bar {
+      display: none;
+      gap: 8px;
+      align-items: center;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid var(--core);
+      padding: 8px 12px;
+      border-radius: 10px;
+      margin-bottom: 8px;
+    }
+    .quiz-bar.visible { display: flex; flex-wrap: wrap; }
+
+    .svg-wrapper {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    svg { width: 100%; height: 100%; max-height: 540px; user-select: none; }
+
+    .edge-line { stroke: #475569; stroke-width: 2.2; stroke-linecap: round; }
+    .edge-dashed { stroke: #475569; stroke-width: 1.7; stroke-dasharray: 6 5; }
+    .poly-zone { fill: rgba(56, 189, 248, 0.08); stroke: #38bdf8; stroke-width: 2; cursor: pointer; transition: all 0.2s; }
+    .poly-zone:hover { fill: rgba(56, 189, 248, 0.18); }
+    .poly-zone.is-core { fill: rgba(245, 158, 11, 0.12); stroke: var(--core); }
+    .poly-zone.is-blank { fill: rgba(99, 102, 241, 0.18); stroke: #818cf8; stroke-dasharray: 6 4; }
+    .poly-zone.is-revealed { fill: rgba(16, 185, 129, 0.18); stroke: var(--lv1); }
+
+    .node-group { cursor: pointer; transition: opacity 0.2s; }
+    .node-group.dimmed { opacity: 0.25; }
+    .node-group:hover .node-box { stroke: #ffffff; stroke-width: 2.5; }
+
+    .node-box {
+      fill: #0f172a;
+      stroke: var(--primary);
+      stroke-width: 2;
+      rx: 11;
+      ry: 11;
+      transition: all 0.2s;
+    }
+    .node-box.is-core {
+      fill: #271a08;
+      stroke: var(--core);
+      stroke-width: 2.8;
+      filter: drop-shadow(0 0 10px var(--core-glow));
+    }
+    .node-box.is-blank {
+      fill: #1e1b4b;
+      stroke: #818cf8;
+      stroke-dasharray: 5 3;
+    }
+    .node-box.is-revealed {
+      fill: #064e3b;
+      stroke: var(--lv1);
+    }
+
+    .node-tag { font-size: 11px; font-weight: 700; fill: var(--primary); }
+    .node-tag.is-core { fill: var(--core); }
+    .node-title { font-size: 13.5px; font-weight: 700; fill: #f8fafc; }
+    .node-sub { font-size: 11px; fill: #cbd5e1; }
+
+    /* 傳統九宮格網格模式 */
+    .grid-9-container {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      width: 100%;
+      max-width: 700px;
+      margin: auto;
+    }
+    .grid-cell {
+      background: #0f172a;
+      border: 2px solid var(--primary);
+      border-radius: 12px;
+      padding: 14px 10px;
+      min-height: 125px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .grid-cell.dimmed { opacity: 0.25; }
+    .grid-cell:hover { transform: translateY(-2px); border-color: #fff; }
+    .grid-cell.is-core { background: #271a08; border-color: var(--core); box-shadow: 0 0 14px var(--core-glow); }
+    .grid-cell.is-blank { background: #1e1b4b; border-color: #818cf8; border-style: dashed; }
+    .grid-cell.is-revealed { background: #064e3b; border-color: var(--lv1); }
+
+    .lv-pill {
+      font-size: 0.7rem;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      display: inline-block;
+    }
+    .lv-1 { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; }
+    .lv-2 { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border: 1px solid #38bdf8; }
+    .lv-3 { background: rgba(244, 63, 94, 0.2); color: #fda4af; border: 1px solid #f43f5e; }
+
+    /* 右側側邊欄 */
+    .sidebar {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .sidebar h2 {
+      font-size: 1rem;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 0.79rem; color: var(--muted); }
+    .field input, .field textarea, .field select {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-family: inherit;
+    }
+    .field input:focus, .field textarea:focus, .field select:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .pdf-launch-btn {
+      background: var(--lv1);
+      color: #052e16;
+      font-weight: 700;
+      padding: 10px;
+      border-radius: 8px;
+      text-align: center;
+      text-decoration: none;
+      display: block;
+      font-size: 0.92rem;
+      transition: opacity 0.2s;
+    }
+    .pdf-launch-btn:hover { opacity: 0.9; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>多變數幾何記憶矩陣</h1>
+    <span class="badge">分級 PDF 講義 × 主動回憶</span>
+  </div>
+
+  <div class="controls">
+    <!-- 節點數切換 3 ~ 9 -->
+    <div class="btn-group" id="countSelector" title="選擇單元重點數量">
+      <button data-count="3">3</button>
+      <button data-count="4">4</button>
+      <button data-count="5" class="active">5</button>
+      <button data-count="6">6</button>
+      <button data-count="7">7</button>
+      <button data-count="8">8</button>
+      <button data-count="9">9</button>
+    </div>
+
+    <!-- 學習 / 挖空模式切換 -->
+    <div class="btn-group" id="modeSelector">
+      <button data-mode="study" class="active">📖 講義導航</button>
+      <button data-mode="quiz" class="mode-quiz">🧠 挖空測驗</button>
+    </div>
+
+    <button class="action-btn" id="btnExportJson">匯出 JSON</button>
+  </div>
+</header>
+
+<main>
+  <!-- 左側：幾何視覺矩陣畫布 -->
+  <section class="canvas-card">
+    <div class="canvas-header">
+      <div>
+        <div class="shape-title" id="shapeTitle"></div>
+        <div class="shape-desc" id="shapeDesc"></div>
+      </div>
+      <div class="btn-group" id="variantSelector" style="display:none;"></div>
+    </div>
+
+    <!-- 支援等級篩選列 -->
+    <div class="filter-toolbar">
+      <span class="filter-label">🎯 支援等級篩選：</span>
+      <div class="btn-group" id="levelFilterSelector">
+        <button data-level="all" class="active">全部顯示</button>
+        <button data-level="1">Lv.1 基礎核心</button>
+        <button data-level="2">Lv.2 進階推演</button>
+        <button data-level="3">Lv.3 綜合魔王</button>
+      </div>
+    </div>
+
+    <!-- 挖空測驗控制列 -->
+    <div class="quiz-bar" id="quizBar">
+      <span style="font-size:0.84rem; color:var(--core); font-weight:700;">挖空控制：</span>
+      <button class="action-btn" onclick="randomizeBlanks(2)">隨機挖 2 格</button>
+      <button class="action-btn" onclick="blankByLevel(2)">只挖 Lv.2 進階</button>
+      <button class="action-btn" onclick="blankByLevel(3)">只挖 Lv.3 魔王</button>
+      <button class="action-btn" onclick="blankAllExceptCore()">保留核心全挖</button>
+      <button class="action-btn" onclick="revealAll()">全部顯示答案</button>
+    </div>
+
+    <div class="svg-wrapper" id="canvasWrapper"></div>
+  </section>
+
+  <!-- 右側：節點詳情、等級設定與 PDF 連結編輯器 -->
+  <aside class="sidebar">
+    <h2>
+      <span id="inspectorHeader">節點 #1 設定</span>
+      <span class="badge" id="coreIndicator" style="display:none; border-color:var(--core); color:var(--core);">★ 核心錨點</span>
+    </h2>
+
+    <a href="#" target="_blank" id="pdfLaunchBtn" class="pdf-launch-btn">📄 開啟對應等級 PDF 講義</a>
+
+    <div class="field">
+      <label>支援等級（Difficulty / Tier）</label>
+      <select id="editLevel">
+        <option value="1">Lv.1 基礎核心（必考觀念）</option>
+        <option value="2">Lv.2 進階推演（條件變化）</option>
+        <option value="3">Lv.3 綜合魔王（易錯陷阱）</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>節點角色標籤</label>
+      <input type="text" id="editTag" placeholder="例如：核心錨點 / 變因 1" />
+    </div>
+
+    <div class="field">
+      <label>重點標題（顯示於幾何方塊內）</label>
+      <input type="text" id="editTitle" placeholder="輸入概念名稱" />
+    </div>
+
+    <div class="field">
+      <label>簡短記憶口訣 / 副標</label>
+      <input type="text" id="editSub" placeholder="輸入一句話關鍵提示" />
+    </div>
+
+    <div class="field">
+      <label>對應 PDF 講義網址（依等級連至不同檔案）</label>
+      <input type="text" id="editPdfUrl" placeholder="https://sh835466.github.io/pdfs/unit-lv1.pdf" />
+    </div>
+
+    <div class="field">
+      <label>因果推演筆記 / 易錯提醒</label>
+      <textarea id="editNote" rows="3" placeholder="補充解題步驟或考題陷阱..."></textarea>
+    </div>
+  </aside>
+</main>
+
+<script>
+  const LEVEL_META = {
+    1: { label: "Lv.1 基礎", color: "#34d399", badgeClass: "lv-1" },
+    2: { label: "Lv.2 進階", color: "#7dd3fc", badgeClass: "lv-2" },
+    3: { label: "Lv.3 魔王", color: "#fda4af", badgeClass: "lv-3" }
+  };
+
+  // 依據最新手繪稿定義的 3~9 幾何骨架
+  const GEOMETRY_CONFIGS = {
+    3: {
+      variants: [
+        {
+          id: "pyramid_split_3",
+          label: "三區分層三角",
+          title: "3 節點：三區分層金字塔（上頂尖＋下兩翼）",
+          desc: "上層為統攝原則（1），下層左右為兩大應用分支（2），點擊區塊開啟對應等級 PDF。",
+          isPolygonZones: true,
+          zones: [
+            // 上層小三角形（頂點 400,60 -> 左右腰 265,280 / 535,280）
+            { points: "400,65 265,280 535,280", cx: 400, cy: 205, isCore: true },
+            // 左下梯形區塊
+            { points: "265,280 400,280 400,485 135,485", cx: 295, cy: 390, isCore: false },
+            // 右下梯形區塊
+            { points: "400,280 535,280 665,485 400,485", cx: 505, cy: 390, isCore: false }
+          ]
+        },
+        {
+          id: "triangle_nodes",
+          label: "三頂點三角",
+          title: "3 節點：三頂點三角形結構",
+          desc: "三個獨立頂點構成因果三部曲。",
+          edges: [[0,1], [1,2], [2,0]],
+          nodes: [
+            { x: 400, y: 95, isCore: true },
+            { x: 185, y: 440, isCore: false },
+            { x: 615, y: 440, isCore: false }
+          ]
+        }
+      ]
+    },
+    4: {
+      variants: [
+        {
+          id: "tetrahedron_4",
+          label: "菱形四面體",
+          title: "4 節點：立體菱形四面體（上下左右四極）",
+          desc: "四個頂點交錯連線，適合呈現四象限分類與對稱條件。",
+          edges: [[0,1], [1,2], [2,3], [3,0], [0,2], [1,3, true]],
+          nodes: [
+            { x: 400, y: 78, isCore: true },
+            { x: 645, y: 280, isCore: false },
+            { x: 400, y: 482, isCore: false },
+            { x: 155, y: 280, isCore: false }
+          ]
+        }
+      ]
+    },
+    5: {
+      variants: [
+        {
+          id: "pyramid_core_5",
+          label: "四角錐核心陣",
+          title: "5 節點：四角錐核心層（1+4 因果推演）",
+          desc: "正中央實心錨點為「1（核心定律）」，四周四頂點為「N（四大變因）」。",
+          edges: [[1,2], [2,3], [3,4], [4,1], [0,1], [0,2], [0,3], [0,4]],
+          nodes: [
+            { x: 400, y: 280, isCore: true },
+            { x: 400, y: 75, isCore: false },
+            { x: 655, y: 280, isCore: false },
+            { x: 400, y: 485, isCore: false },
+            { x: 145, y: 280, isCore: false }
+          ]
+        }
+      ]
+    },
+    6: {
+      variants: [
+        {
+          id: "octahedron_6",
+          label: "3D 正八面體",
+          title: "6 節點：立體正八面體（雙四角錐空間陣）",
+          desc: "上頂點（1）＋ 中層透視四頂點（4）＋ 下頂點（1），構成三維對稱六維架構。",
+          edges: [
+            [0,1], [0,2], [0,3], [0,4], // 上錐稜線
+            [5,1], [5,2], [5,3], [5,4], // 下錐稜線
+            [1,2], [2,3], [3,4, true], [4,1, true] // 中層四邊形
+          ],
+          nodes: [
+            { x: 400, y: 68, isCore: false },  // 上頂
+            { x: 155, y: 255, isCore: false }, // 中左
+            { x: 345, y: 315, isCore: false }, // 中前
+            { x: 645, y: 245, isCore: false }, // 中右
+            { x: 465, y: 195, isCore: false }, // 中後
+            { x: 400, y: 492, isCore: false }  // 下頂
+          ]
+        }
+      ]
+    },
+    7: {
+      variants: [
+        {
+          id: "octahedron_core_7",
+          label: "核心正八面體",
+          title: "7 節點：立體正八面體核心陣（1+6 空間中樞）",
+          desc: "正幾何中心實心錨點為「1（核心總綱）」，包覆上下左右前後六大空間頂點（6）。",
+          edges: [
+            [1,2], [1,3], [1,4], [1,5],
+            [6,2], [6,3], [6,4], [6,5],
+            [2,3], [3,4], [4,5, true], [5,2, true],
+            [0,1, true], [0,6, true], [0,2, true], [0,4, true]
+          ],
+          nodes: [
+            { x: 400, y: 278, isCore: true },  // 中央核心
+            { x: 400, y: 66, isCore: false },  // 上頂
+            { x: 145, y: 265, isCore: false }, // 中左
+            { x: 330, y: 355, isCore: false }, // 中前
+            { x: 655, y: 265, isCore: false }, // 中右
+            { x: 475, y: 185, isCore: false }, // 中後
+            { x: 400, y: 494, isCore: false }  // 下頂
+          ]
+        }
+      ]
+    },
+    8: {
+      variants: [
+        {
+          id: "cube_8",
+          label: "正方體八頂點",
+          title: "8 節點：立體正方體（前後雙層四象限）",
+          desc: "前層 4 頂點與後層 4 頂點一一對應，適合跨條件比較與進階題型分類。",
+          edges: [
+            [0,1], [1,2], [2,3], [3,0],
+            [4,5], [5,6], [6,7], [7,4],
+            [0,4], [1,5], [2,6], [3,7]
+          ],
+          nodes: [
+            { x: 195, y: 165, isCore: false },
+            { x: 505, y: 165, isCore: false },
+            { x: 505, y: 445, isCore: false },
+            { x: 195, y: 445, isCore: false },
+            { x: 305, y: 82, isCore: false },
+            { x: 615, y: 82, isCore: false },
+            { x: 615, y: 362, isCore: false },
+            { x: 305, y: 362, isCore: false }
+          ]
+        }
+      ]
+    },
+    9: {
+      variants: [
+        {
+          id: "grid9",
+          label: "經典九宮格",
+          title: "9 節點：經典 3×3 九宮格分級矩陣",
+          desc: "正中央（#5）為核心總綱，周圍八宮格依支援等級展開完整單元。",
+          isHtmlGrid: true,
+          nodes: [
+            { isCore: false }, { isCore: false }, { isCore: false },
+            { isCore: false }, { isCore: true },  { isCore: false },
+            { isCore: false }, { isCore: false }, { isCore: false }
+          ]
+        },
+        {
+          id: "cube_center_9",
+          label: "中心透視立方體",
+          title: "9 節點：中心透視立方體（1+8 八方輻射）",
+          desc: "立方體重心為核心定律（1），向八個頂點輻射出全單元變形。",
+          edges: [
+            [1,2], [2,3], [3,4], [4,1],
+            [5,6], [6,7], [7,8], [8,5],
+            [1,5], [2,6], [3,7], [4,8],
+            [0,1], [0,2], [0,3], [0,4], [0,5], [0,6], [0,7], [0,8]
+          ],
+          nodes: [
+            { x: 400, y: 280, isCore: true },
+            { x: 190, y: 165, isCore: false },
+            { x: 510, y: 165, isCore: false },
+            { x: 510, y: 450, isCore: false },
+            { x: 190, y: 450, isCore: false },
+            { x: 300, y: 80, isCore: false },
+            { x: 620, y: 80, isCore: false },
+            { x: 620, y: 365, isCore: false },
+            { x: 300, y: 365, isCore: false }
+          ]
+        }
+      ]
+    }
+  };
+
+  // 預設單元資料（含支援等級 level: 1 | 2 | 3 與對應 PDF 講義路徑）
+  const DEFAULT_DATA = {
+    3: [
+      { level: 1, tag: "頂尖核心 (1)", title: "牛頓第二定律 F=ma", sub: "合力決定加速度方向", pdf: "https://sh835466.github.io/pdfs/phys-lv1-newton.pdf", note: "Lv.1 基礎必考：先選系統、畫力圖，再列 F=ma。" },
+      { level: 2, tag: "左下分支", title: "斜面與摩擦力分析", sub: "正向力 N 決定最大靜摩擦", pdf: "https://sh835466.github.io/pdfs/phys-lv2-friction.pdf", note: "Lv.2 進階：判斷靜止或滑動必須先比較外力與 fs(max)。" },
+      { level: 3, tag: "右下魔王", title: "連接體與系統內力", sub: "整體法求 a，隔離法求張力", pdf: "https://sh835466.github.io/pdfs/phys-lv3-pulley.pdf", note: "Lv.3 綜合：跨滑輪系統注意兩物體加速度方向是否一致。" }
+    ],
+    4: [
+      { level: 1, tag: "上頂點總綱", title: "化學鍵結三大類型", sub: "電負度差異決定鍵型", pdf: "https://sh835466.github.io/pdfs/chem-lv1-bonds.pdf", note: "Lv.1 基礎：判斷組成元素為金屬或非金屬。" },
+      { level: 1, tag: "右頂點", title: "離子鍵與晶體性質", sub: "熔融態或水溶液可導電", pdf: "https://sh835466.github.io/pdfs/chem-lv1-ionic.pdf", note: "Lv.1 基礎：固態不導電，延展性差（易碎）。" },
+      { level: 2, tag: "下頂點", title: "共價鍵與分子極性", sub: "鍵偶極向量和決定極性", pdf: "https://sh835466.github.io/pdfs/chem-lv2-covalent.pdf", note: "Lv.2 進階：對稱結構（如 CO₂、CH₄）為非極性分子。" },
+      { level: 3, tag: "左頂點", title: "共價網狀固體特例", sub: "高熔點、不導電（石墨除外）", pdf: "https://sh835466.github.io/pdfs/chem-lv3-network.pdf", note: "Lv.3 魔王：常與分子晶體混淆，必背金剛石、SiO₂、SiC。" }
+    ],
+    5: [
+      { level: 1, tag: "★ 核心錨點 (1)", title: "勒沙特列原理", sub: "系統抗拒外加改變", pdf: "https://sh835466.github.io/pdfs/chem-lv1-lechatelier.pdf", note: "Lv.1 核心定律：反應向「抵消干擾」方向移動，但無法完全消除。" },
+      { level: 1, tag: "變因 1（上方）", title: "濃度改變的影響", sub: "增加反應物→向右移動", pdf: "https://sh835466.github.io/pdfs/chem-lv1-conc.pdf", note: "Lv.1 基礎：純固體、純液體不影響平衡移動。" },
+      { level: 2, tag: "變因 2（右方）", title: "壓力與體積改變", sub: "加壓→往氣體係數和小處", pdf: "https://sh835466.github.io/pdfs/chem-lv2-press.pdf", note: "Lv.2 進階：定容通入惰性氣體，分壓不變故平衡不移動。" },
+      { level: 2, tag: "變因 3（下方）", title: "溫度改變的影響", sub: "升溫→往吸熱方向移動", pdf: "https://sh835466.github.io/pdfs/chem-lv2-temp.pdf", note: "Lv.2 進階：唯有改變溫度會改變平衡常數 K 值。" },
+      { level: 3, tag: "變因 4（左方）", title: "催化劑與反應途徑", sub: "正逆速率同倍加快", pdf: "https://sh835466.github.io/pdfs/chem-lv3-catalyst.pdf", note: "Lv.3 陷阱：只縮短達平衡時間，不改變平衡位置與產率。" }
+    ],
+    6: [
+      { level: 1, tag: "上頂點", title: "σ 鍵（頭碰頭重疊）", sub: "電子雲對稱於鍵軸", pdf: "https://sh835466.github.io/pdfs/chem-lv1-sigma.pdf", note: "Lv.1 基礎：所有單鍵皆為 σ 鍵。" },
+      { level: 1, tag: "中左頂點", title: "sp³ 混成軌域", sub: "正四面體、鍵角 109.5°", pdf: "https://sh835466.github.io/pdfs/chem-lv1-sp3.pdf", note: "Lv.1 基礎：代表分子 CH₄、NH₃、H₂O。" },
+      { level: 2, tag: "中前頂點", title: "sp² 混成軌域", sub: "平面三角形、鍵角 120°", pdf: "https://sh835466.github.io/pdfs/chem-lv2-sp2.pdf", note: "Lv.2 進階：乙烯 C₂H₄ 所有原子共平面。" },
+      { level: 2, tag: "中右頂點", title: "sp 混成軌域", sub: "直線形、鍵角 180°", pdf: "https://sh835466.github.io/pdfs/chem-lv2-sp.pdf", note: "Lv.2 進階：乙炔 C₂H₂、CO₂。" },
+      { level: 3, tag: "中後頂點", title: "π 鍵與幾何異構", sub: "肩並肩重疊、不可旋轉", pdf: "https://sh835466.github.io/pdfs/chem-lv3-pi.pdf", note: "Lv.3 綜合：雙鍵阻礙旋轉導致順反異構物。" },
+      { level: 3, tag: "下頂點", title: "鍵能與鍵長綜合比較", sub: "參鍵 > 雙鍵 > 單鍵", pdf: "https://sh835466.github.io/pdfs/chem-lv3-bond-energy.pdf", note: "Lv.3 綜合：比較同族與不同週期原子半徑對鍵長的影響。" }
+    ],
+    7: [
+      { level: 1, tag: "★ 核心錨點 (1)", title: "電磁感應總綱", sub: "磁通量變化產生感應電動勢", pdf: "https://sh835466.github.io/pdfs/phys-lv1-em.pdf", note: "Lv.1 核心：ε = -N(ΔΦ_B / Δt)。" },
+      { level: 1, tag: "上頂點", title: "磁通量定義 Φ_B", sub: "Φ_B = B•A•cosθ", pdf: "https://sh835466.github.io/pdfs/phys-lv1-flux.pdf", note: "Lv.1 基礎：θ 為磁場與法線夾角。" },
+      { level: 1, tag: "中左頂點", title: "法拉第定律量值", sub: "變化率越快，電動勢越大", pdf: "https://sh835466.github.io/pdfs/phys-lv1-faraday.pdf", note: "Lv.1 基礎：決定感應電流大小。" },
+      { level: 2, tag: "中前頂點", title: "冷次定律判方向", sub: "來拒去留、增反減同", pdf: "https://sh835466.github.io/pdfs/phys-lv2-lenz.pdf", note: "Lv.2 進階：能量守恆在電磁學的體現。" },
+      { level: 2, tag: "中右頂點", title: "動生電動勢", sub: "ε = B•L•v（三者兩兩垂直）", pdf: "https://sh835466.github.io/pdfs/phys-lv2-motional.pdf", note: "Lv.2 進階：注意等效電池正負極方向。" },
+      { level: 3, tag: "中後頂點", title: "渦電流與磁煞車", sub: "塊狀導體內的環形電流", pdf: "https://sh835466.github.io/pdfs/phys-lv3-eddy.pdf", note: "Lv.3 應用：高鐵磁煞車與電磁爐原理。" },
+      { level: 3, tag: "下頂點", title: "變壓器與高壓輸電", sub: "功率損耗 P_loss = I²R", pdf: "https://sh835466.github.io/pdfs/phys-lv3-transformer.pdf", note: "Lv.3 陷阱：輸電線損耗用輸電線電阻計算，不可用負載電阻。" }
+    ],
+    8: Array.from({ length: 8 }, (_, i) => ({
+      level: (i % 3) + 1,
+      tag: `立方頂點 #${i + 1}`,
+      title: `三維概念節點 ${i + 1}`,
+      sub: `點擊開啟 Lv.${(i % 3) + 1} 講義`,
+      pdf: `https://sh835466.github.io/pdfs/unit-8-lv${(i % 3) + 1}-n${i + 1}.pdf`,
+      note: `第 ${i + 1} 個立方體頂點的對應分級講義與解題要點。`
+    })),
+    9: Array.from({ length: 9 }, (_, i) => ({
+      level: i === 0 ? 1 : ((i - 1) % 3) + 1,
+      tag: i === 0 ? "★ 核心錨點 (1)" : `宮格分支 #${i}`,
+      title: i === 0 ? "單元核心總原則" : `分級題型節點 ${i}`,
+      sub: i === 0 ? "貫穿全單元的中心定律" : `點擊開啟 Lv.${((i - 1) % 3) + 1} 講義`,
+      pdf: `https://sh835466.github.io/pdfs/unit-9-lv${i === 0 ? 1 : ((i - 1) % 3) + 1}-n${i + 1}.pdf`,
+      note: i === 0 ? "中心錨點代表全單元最基礎且核心的出發點。" : `第 ${i} 個九宮格節點的詳細筆記。`
+    }))
+  };
+
+  let state = {
+    count: 5,
+    variantIdx: 0,
+    mode: "study", // "study" | "quiz"
+    levelFilter: "all", // "all" | "1" | "2" | "3"
+    selectedIdx: 0,
+    blankSet: new Set(),
+    revealedSet: new Set(),
+    data: JSON.parse(JSON.stringify(DEFAULT_DATA))
+  };
+
+  const canvasWrapper = document.getElementById("canvasWrapper");
+  const shapeTitle = document.getElementById("shapeTitle");
+  const shapeDesc = document.getElementById("shapeDesc");
+  const variantSelector = document.getElementById("variantSelector");
+  const quizBar = document.getElementById("quizBar");
+
+  const inspectorHeader = document.getElementById("inspectorHeader");
+  const coreIndicator = document.getElementById("coreIndicator");
+  const pdfLaunchBtn = document.getElementById("pdfLaunchBtn");
+  const editLevel = document.getElementById("editLevel");
+  const editTag = document.getElementById("editTag");
+  const editTitle = document.getElementById("editTitle");
+  const editSub = document.getElementById("editSub");
+  const editPdfUrl = document.getElementById("editPdfUrl");
+  const editNote = document.getElementById("editNote");
+
+  function getCurrentVariant() {
+    const cfg = GEOMETRY_CONFIGS[state.count];
+    return cfg.variants[state.variantIdx] || cfg.variants[0];
+  }
+
+  function isFilteredOut(item) {
+    if (state.levelFilter === "all") return false;
+    return String(item.level) !== String(state.levelFilter);
+  }
+
+  function render() {
+    const variant = getCurrentVariant();
+    const items = state.data[state.count];
+
+    shapeTitle.textContent = variant.title;
+    shapeDesc.textContent = state.mode === "study"
+      ? variant.desc
+      : "挖空測驗模式：點擊紫色虛線框即可翻牌揭曉答案！";
+
+    const allVariants = GEOMETRY_CONFIGS[state.count].variants;
+    if (allVariants.length > 1) {
+      variantSelector.style.display = "inline-flex";
+      variantSelector.innerHTML = allVariants.map((v, idx) =>
+        `<button class="${idx === state.variantIdx ? 'active' : ''}" onclick="setVariant(${idx})">${v.label}</button>`
+      ).join("");
+    } else {
+      variantSelector.style.display = "none";
+    }
+
+    quizBar.classList.toggle("visible", state.mode === "quiz");
+
+    if (variant.isHtmlGrid) {
+      renderHtmlGrid(variant, items);
+    } else if (variant.isPolygonZones) {
+      renderPolygonZones(variant, items);
+    } else {
+      renderSvgGeometry(variant, items);
+    }
+
+    updateInspector();
+  }
+
+  // 3 節點專屬：手繪草稿的「三區分層金字塔」多邊形渲染
+  function renderPolygonZones(variant, items) {
+    const W = 800, H = 550;
+    let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+
+    variant.zones.forEach((zone, idx) => {
+      const item = items[idx];
+      const lv = LEVEL_META[item.level] || LEVEL_META[1];
+      const dimmed = isFilteredOut(item);
+      const isBlank = state.mode === "quiz" && state.blankSet.has(idx) && !state.revealedSet.has(idx);
+      const isRevealed = state.mode === "quiz" && state.blankSet.has(idx) && state.revealedSet.has(idx);
+
+      let polyCls = "poly-zone";
+      if (zone.isCore) polyCls += " is-core";
+      if (isBlank) polyCls += " is-blank";
+      if (isRevealed) polyCls += " is-revealed";
+
+      const displayTitle = isBlank ? "❓ 點擊翻牌" : truncate(item.title, 12);
+      const displaySub = isBlank ? "主動回憶中" : truncate(item.sub, 14);
+
+      svg += `
+        <g class="node-group ${dimmed ? 'dimmed' : ''}" onclick="handleNodeClick(${idx})">
+          <polygon points="${zone.points}" class="${polyCls}" />
+          <text x="${zone.cx}" y="${zone.cy - 24}" text-anchor="middle" style="font-size:11px; font-weight:700; fill:${lv.color};">
+            [${lv.label}] ${escapeXml(item.tag)}
+          </text>
+          <text x="${zone.cx}" y="${zone.cy - 2}" text-anchor="middle" class="node-title">
+            ${escapeXml(displayTitle)}
+          </text>
+          <text x="${zone.cx}" y="${zone.cy + 18}" text-anchor="middle" class="node-sub">
+            ${escapeXml(displaySub)}
+          </text>
+        </g>
+      `;
+    });
+
+    svg += `</svg>`;
+    canvasWrapper.innerHTML = svg;
+  }
+
+  // 傳統九宮格 HTML 模式
+  function renderHtmlGrid(variant, items) {
+    const orderMap = [1, 2, 3, 4, 0, 5, 6, 7, 8];
+    let html = `<div class="grid-9-container">`;
+    orderMap.forEach((dataIdx) => {
+      const item = items[dataIdx];
+      const lv = LEVEL_META[item.level] || LEVEL_META[1];
+      const isCore = dataIdx === 0;
+      const dimmed = isFilteredOut(item);
+      const isBlank = state.mode === "quiz" && state.blankSet.has(dataIdx) && !state.revealedSet.has(dataIdx);
+      const isRevealed = state.mode === "quiz" && state.blankSet.has(dataIdx) && state.revealedSet.has(dataIdx);
+
+      let cls = "grid-cell";
+      if (isCore) cls += " is-core";
+      if (dimmed) cls += " dimmed";
+      if (isBlank) cls += " is-blank";
+      if (isRevealed) cls += " is-revealed";
+
+      html += `
+        <div class="${cls}" onclick="handleNodeClick(${dataIdx})">
+          <span class="lv-pill ${lv.badgeClass}">${lv.label}</span>
+          <div style="font-size:0.74rem; font-weight:700; color:${isCore ? 'var(--core)' : 'var(--primary)'}; margin-bottom:3px;">
+            ${escapeXml(item.tag)}
+          </div>
+          <div style="font-size:0.96rem; font-weight:700; margin-bottom:3px;">
+            ${isBlank ? "❓ 點擊揭曉答案" : escapeXml(item.title)}
+          </div>
+          <div style="font-size:0.78rem; color:var(--muted);">
+            ${isBlank ? "（主動回憶中...）" : escapeXml(item.sub)}
+          </div>
+        </div>
+      `;
+    });
+    html += `</div>`;
+    canvasWrapper.innerHTML = html;
+  }
+
+  // 標準 4～9 頂點立體幾何 SVG 模式
+  function renderSvgGeometry(variant, items) {
+    const W = 800, H = 560;
+    let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+
+    // 繪製骨架連線
+    variant.edges.forEach(([i, j, isDashed]) => {
+      const p1 = variant.nodes[i];
+      const p2 = variant.nodes[j];
+      svg += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" class="${isDashed ? 'edge-dashed' : 'edge-line'}" />`;
+    });
+
+    // 先畫非核心，最後畫核心使其疊在最上層
+    const drawOrder = variant.nodes
+      .map((n, idx) => ({ ...n, idx }))
+      .sort((a, b) => (a.isCore === b.isCore ? 0 : a.isCore ? 1 : -1));
+
+    const boxW = state.count >= 8 ? 170 : 186;
+    const boxH = 78;
+
+    drawOrder.forEach(({ x, y, isCore, idx }) => {
+      const item = items[idx];
+      const lv = LEVEL_META[item.level] || LEVEL_META[1];
+      const dimmed = isFilteredOut(item);
+      const isBlank = state.mode === "quiz" && state.blankSet.has(idx) && !state.revealedSet.has(idx);
+      const isRevealed = state.mode === "quiz" && state.blankSet.has(idx) && state.revealedSet.has(idx);
+
+      let boxCls = "node-box";
+      if (isCore) boxCls += " is-core";
+      if (isBlank) boxCls += " is-blank";
+      if (isRevealed) boxCls += " is-revealed";
+
+      const displayTitle = isBlank ? "❓ 點擊翻牌檢視" : truncate(item.title, 13);
+      const displaySub = isBlank ? "主動回憶測試中" : truncate(item.sub, 15);
+
+      svg += `
+        <g class="node-group ${dimmed ? 'dimmed' : ''}" onclick="handleNodeClick(${idx})">
+          <rect x="${x - boxW / 2}" y="${y - boxH / 2}" width="${boxW}" height="${boxH}" class="${boxCls}" />
+          <text x="${x}" y="${y - 19}" text-anchor="middle" style="font-size:10.5px; font-weight:700; fill:${lv.color};">
+            [${lv.label}] ${escapeXml(item.tag)}
+          </text>
+          <text x="${x}" y="${y + 3}" text-anchor="middle" class="node-title">
+            ${escapeXml(displayTitle)}
+          </text>
+          <text x="${x}" y="${y + 23}" text-anchor="middle" class="node-sub">
+            ${escapeXml(displaySub)}
+          </text>
+        </g>
+      `;
+    });
+
+    svg += `</svg>`;
+    canvasWrapper.innerHTML = svg;
+  }
+
+  function handleNodeClick(idx) {
+    state.selectedIdx = idx;
+    const item = state.data[state.count][idx];
+
+    if (state.mode === "quiz") {
+      if (state.blankSet.has(idx)) {
+        if (state.revealedSet.has(idx)) state.revealedSet.delete(idx);
+        else state.revealedSet.add(idx);
+      }
+      render();
+    } else {
+      updateInspector();
+      if (item.pdf && item.pdf.trim() !== "") {
+        window.open(item.pdf, "_blank", "noopener");
+      }
+    }
+  }
+
+  function updateInspector() {
+    const variant = getCurrentVariant();
+    const idx = state.selectedIdx;
+    const item = state.data[state.count][idx];
+    const isCore = variant.nodes?.[idx]?.isCore || variant.zones?.[idx]?.isCore || (variant.isHtmlGrid && idx === 0);
+    const lv = LEVEL_META[item.level] || LEVEL_META[1];
+
+    inspectorHeader.textContent = `節點 #${idx + 1} 設定`;
+    coreIndicator.style.display = isCore ? "inline-block" : "none";
+    pdfLaunchBtn.href = item.pdf || "#";
+    pdfLaunchBtn.textContent = `📄 開啟 ${lv.label} PDF 講義`;
+
+    editLevel.value = String(item.level || 1);
+    editTag.value = item.tag;
+    editTitle.value = item.title;
+    editSub.value = item.sub;
+    editPdfUrl.value = item.pdf;
+    editNote.value = item.note;
+  }
+
+  editLevel.addEventListener("change", () => {
+    state.data[state.count][state.selectedIdx].level = Number(editLevel.value);
+    render();
+  });
+
+  [
+    [editTag, "tag"],
+    [editTitle, "title"],
+    [editSub, "sub"],
+    [editPdfUrl, "pdf"],
+    [editNote, "note"]
+  ].forEach(([el, key]) => {
+    el.addEventListener("input", () => {
+      state.data[state.count][state.selectedIdx][key] = el.value;
+      render();
+    });
+  });
+
+  // 挖空測驗控制
+  function randomizeBlanks(num) {
+    state.blankSet.clear();
+    state.revealedSet.clear();
+    const indices = Array.from({ length: state.count }, (_, i) => i);
+    for (let i = indices.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [indices[i], indices[j]] = [indices[j], indices[i]];
+    }
+    indices.slice(0, Math.min(num, state.count)).forEach(i => state.blankSet.add(i));
+    render();
+  }
+
+  function blankByLevel(targetLv) {
+    state.blankSet.clear();
+    state.revealedSet.clear();
+    state.data[state.count].forEach((item, idx) => {
+      if (Number(item.level) === targetLv) state.blankSet.add(idx);
+    });
+    render();
+  }
+
+  function blankAllExceptCore() {
+    state.blankSet.clear();
+    state.revealedSet.clear();
+    const variant = getCurrentVariant();
+    for (let i = 0; i < state.count; i++) {
+      const isCore = variant.nodes?.[i]?.isCore || variant.zones?.[i]?.isCore || (variant.isHtmlGrid && i === 0);
+      if (!isCore) state.blankSet.add(i);
+    }
+    render();
+  }
+
+  function revealAll() {
+    state.blankSet.forEach(i => state.revealedSet.add(i));
+    render();
+  }
+
+  function setVariant(idx) {
+    state.variantIdx = idx;
+    render();
+  }
+
+  // 事件監聽器
+  document.querySelectorAll("#countSelector button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#countSelector button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.count = Number(btn.dataset.count);
+      state.variantIdx = 0;
+      state.selectedIdx = 0;
+      if (state.mode === "quiz") randomizeBlanks(2);
+      else render();
+    });
+  });
+
+  document.querySelectorAll("#levelFilterSelector button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#levelFilterSelector button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.levelFilter = btn.dataset.level;
+      render();
+    });
+  });
+
+  document.querySelectorAll("#modeSelector button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#modeSelector button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.mode = btn.dataset.mode;
+      if (state.mode === "quiz") randomizeBlanks(2);
+      else render();
+    });
+  });
+
+  document.getElementById("btnExportJson").addEventListener("click", () => {
+    const payload = {
+      node_count: state.count,
+      shape_variant: getCurrentVariant().id,
+      nodes: state.data[state.count]
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `matrix-${state.count}nodes-tiered.json`;
+    a.click();
+  });
+
+  function truncate(str, max) {
+    return str.length > max ? str.slice(0, max - 1) + "…" : str;
+  }
+
+  function escapeXml(unsafe) {
+    return String(unsafe)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  render();
+</script>
+</body>
+</html>
