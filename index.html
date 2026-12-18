@@ -244,6 +244,23 @@
       .geo-node { width: 136px; min-height: 66px; padding: 6px 8px; }
       .node-text { font-size: 12px; }
     }
+    .connector-svg line {
+      stroke: #94a3b8;
+      stroke-width: 2px;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .geo-node { color: var(--text); font-family: inherit; }
+    .unit-selector { min-width: 0; }
+
+    /* 長題目在窄螢幕改以卡片排列，避免文字重疊。 */
+    @media (max-width: 930px) {
+      .canvas-stage { height: auto; padding: 10px; }
+      .connector-svg { display: none; }
+      #nodesLayer { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 10px; }
+      .geo-node, .geo-node:hover { position: static; width: 100%; transform: none; }
+      .unit-selector { flex-basis: 100%; }
+    }
   </style>
 </head>
 <body>
@@ -694,8 +711,6 @@
       }
     };
 
-    };
-
     // =========================================================================
     // 3. 系統核心邏輯
     // =========================================================================
@@ -736,5 +751,100 @@
       Object.values(groups).forEach((g) => {
         if (g.el.children.length > 0) unitSelect.appendChild(g.el);
       });
-      if (physGroup.children.length > 0) unitSelect.appendChild(physGroup);
-      if (chemGroup.children.length > 0) unitSelect.appendChild(
+      const requested = new URLSearchParams(location.search).get("unit");
+      showUnit(requested);
+    }
+
+    function showUnit(key) {
+      currentUnitKey = Object.hasOwn(UNITS_DATA, key) ? key : unitSelect.options[0].value;
+      unitSelect.value = currentUnitKey;
+      const unit = UNITS_DATA[currentUnitKey];
+      const layout = GEOMETRY_LAYOUTS[unit.nodes.length];
+      unitTitle.textContent = unit.title;
+      layoutHint.textContent = layout.name;
+      const pdf = unit.pdfUrl.trim();
+      if (pdf) pdfNavBtn.href = pdf;
+      else pdfNavBtn.removeAttribute("href");
+      pdfNavBtn.classList.toggle("disabled", !pdf);
+      pdfNavBtn.setAttribute("aria-disabled", String(!pdf));
+      pdfNavBtn.textContent = pdf ? "📖 講義導航" : "📖 講義建置中";
+      pdfStatusText.textContent = "講義狀態：" + unit.pdfLabel;
+
+      connectorSvg.replaceChildren();
+      for (const [from, to] of layout.lines) {
+        const a = layout.coords[from];
+        const b = layout.coords[to];
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", a.x);
+        line.setAttribute("y1", a.y);
+        line.setAttribute("x2", b.x);
+        line.setAttribute("y2", b.y);
+        connectorSvg.appendChild(line);
+      }
+
+      nodesLayer.replaceChildren();
+      unit.nodes.forEach((answer, index) => {
+        const point = layout.coords[index];
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = point.core ? "geo-node is-core" : "geo-node";
+        card.style.left = point.x + "%";
+        card.style.top = point.y + "%";
+        const badge = document.createElement("span");
+        badge.className = "node-badge";
+        badge.textContent = (point.core ? "核心 " : "節點 ") + (index + 1);
+        const label = document.createElement("span");
+        label.className = "node-text";
+        label.textContent = answer;
+        card.append(badge, label);
+        card.addEventListener("click", () => {
+          setHidden(index, !card.classList.contains("is-blank"));
+        });
+        nodesLayer.appendChild(card);
+      });
+    }
+
+    function setHidden(index, hidden) {
+      const card = nodesLayer.children[index];
+      card.classList.toggle("is-blank", hidden);
+      card.querySelector(".node-text").textContent = hidden
+        ? "點擊揭曉答案"
+        : UNITS_DATA[currentUnitKey].nodes[index];
+    }
+
+    function maskRandom(count) {
+      const pool = UNITS_DATA[currentUnitKey].nodes.map((_, index) => index);
+      pool.forEach(index => setHidden(index, false));
+      for (let i = 0; i < count; i++) {
+        const choice = Math.floor(Math.random() * pool.length);
+        setHidden(pool.splice(choice, 1)[0], true);
+      }
+    }
+
+    function unitUrl() {
+      const url = new URL(location.href);
+      url.searchParams.set("unit", currentUnitKey);
+      return url.href;
+    }
+
+    unitSelect.addEventListener("change", () => {
+      showUnit(unitSelect.value);
+      if (location.protocol !== "file:") history.replaceState(null, "", unitUrl());
+    });
+    btnCopyUrl.addEventListener("click", async () => {
+      const link = unitUrl();
+      try {
+        await navigator.clipboard.writeText(link);
+        btnCopyUrl.textContent = "已複製單元網址";
+        setTimeout(() => { btnCopyUrl.textContent = "🔗 複製本單元網址"; }, 1800);
+      } catch {
+        window.prompt("請手動複製本單元網址：", link);
+      }
+    });
+    document.getElementById("btnMask1").addEventListener("click", () => maskRandom(1));
+    document.getElementById("btnMask2").addEventListener("click", () => maskRandom(2));
+    document.getElementById("btnRevealAll").addEventListener("click", () => maskRandom(0));
+    initApp();
+  </script>
+</body>
+</html>
